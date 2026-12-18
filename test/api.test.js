@@ -1,13 +1,16 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {readFile} from 'node:fs/promises';
+import {readFile,readdir} from 'node:fs/promises';
 import {PGlite} from '@electric-sql/pglite';
 import {createApp} from '../src/app.js';
 import {waterBusinessDay} from '../src/rules/waterAccounting.js';
 test('admin, deliveries, stock, credits, refunds and pickup persist in PostgreSQL',async()=>{
  const db=new PGlite();
  const pool={query:(...a)=>db.query(...a),connect:async()=>({query:(...a)=>db.query(...a),release(){}})};
- await db.exec(await readFile(new URL('../sql/001_init.sql',import.meta.url),'utf8'));
+ const migrations=new URL('../sql/',import.meta.url);
+ for(const file of (await readdir(migrations)).filter(name=>name.endsWith('.sql')).sort()){
+   await db.exec(await readFile(new URL(file,migrations),'utf8'));
+ }
  const app=createApp(pool,{origin:'http://127.0.0.1:4173',setupKey:'test-key-xxxxxxxxxxxxxxxxxxxxxxxx',production:false});
  const server=app.listen(0,'127.0.0.1');
  await new Promise(resolve=>server.once('listening',resolve));
@@ -39,6 +42,10 @@ test('admin, deliveries, stock, credits, refunds and pickup persist in PostgreSQ
    await action('addDelivery',{customerId:c.id,riderId:r.id,date:'2099-01-01',status:'Delivered',qty19:1},409);
    const d=(await action('addDelivery',{customerId:c.id,riderId:r.id,date:today,status:'Assigned',qty19:1})).result.delivery;
    await action('updateDeliveryStatus',{id:d.id,status:'Delivered'});
+   await assert.rejects(db.query("UPDATE water_app.deliveries SET data=jsonb_set(data,'{status}','\"Pending\"') WHERE id=$1",[d.id]), /Completed deliveries are locked/);
+   await assert.rejects(db.query('DELETE FROM water_app.deliveries WHERE id=$1',[d.id]), /Completed delivery history cannot be deleted/);
+   const future=(await action('addDelivery',{customerId:c.id,riderId:r.id,date:'2099-01-01',status:'Pending',qty19:1})).result.delivery;
+   await assert.rejects(db.query("UPDATE water_app.deliveries SET data=jsonb_set(data,'{status}','\"Delivered\"') WHERE id=$1",[future.id]), /A future delivery cannot be completed/);
    await action('updateDeliveryStatus',{id:d.id,status:'Pending'},409);
    await action('deleteRider',{id:r.id},409);
    const form={customerId:c.id,amount:850,date:today,method:'Cash',receivedBy:'Admin'};

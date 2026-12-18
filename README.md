@@ -17,7 +17,7 @@ Node.js / Express API for the Water Management Next.js frontend. Supabase hosts 
 - `GET /api/bootstrap` returns the same data collections as the frontend provider. Admin credentials and session tokens are never included.
 - `POST /api/actions/:name` uses the existing frontend operation names. For creates use the item fields; for edits use `{id,data:{...}}`; for delete use `{id}`; status updates use `{id,status}`; pickup void uses `{id,reason,paymentReturned}`. Convert amount and quantity fields to JSON numbers. Calendar reads deliveries from bootstrap.
 - `GET /api/reports/summary?start=YYYY-MM-DD&end=YYYY-MM-DD` returns dashboard metrics and payment channels in Pakistan business dates. These are recorded movements, not live bank balances.
-- Refunds record ledger activity, not a transfer. Payments keep unique four-digit references for regular receipts and refunds; pickup receipts use the pickup ID, as in the frontend. Stock, balances, and financial side effects commit in one database transaction. Existing LocalStorage data is not uploaded, reset, or overwritten.
+- Refunds record ledger activity, not a transfer. Payments keep unique four-digit references for regular receipts and refunds; pickup receipts use the pickup ID, as in the frontend. Stock, balances, and financial side effects commit in one database transaction. PostgreSQL also prevents early completion and locks completed delivery history. Existing LocalStorage data is not uploaded, reset, or overwritten.
 - Intentionally no public customer sign-up, demo reset endpoint, or remotely triggered bulk restore. Add reviewed data migration separately when needed. Frontend wiring and live Supabase validation are separate from the backend build.
 
 ## Testing
