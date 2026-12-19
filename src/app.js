@@ -10,12 +10,17 @@ export function createApp(db,config){
  const app=express();
  app.disable('x-powered-by');
  app.use(helmet());
- app.use(cors({origin:config.origin,credentials:true}));
+ const localOrigins=!config.production && config.allowLoopbackOrigins === true;
+ const isAllowedOrigin=(origin)=>origin===config.origin ||
+   (localOrigins &&
+   /^http:\/\/(?:localhost|127\.0\.0\.1)(?::[1-9][0-9]{0,4})?$/.test(origin) &&
+   Number(origin.split(':')[2] || 80) <= 65535);
+ app.use(cors({origin:localOrigins?(origin,done)=>done(null,Boolean(origin)&&isAllowedOrigin(origin)):config.origin,credentials:true}));
  app.use((req,res,next)=>{
    res.set('Cache-Control','no-store');
    if(!['GET','HEAD','OPTIONS'].includes(req.method)){
      const origin=req.get('origin');
-     if((origin && origin!==config.origin) || req.get('sec-fetch-site')==='cross-site') return res.status(403).json({message:'Origin not allowed.'});
+     if((origin && !isAllowedOrigin(origin)) || req.get('sec-fetch-site')==='cross-site') return res.status(403).json({message:'Origin not allowed.'});
      if(!req.is('application/json')) return res.status(415).json({message:'Use application/json.'});
    }
    next();
